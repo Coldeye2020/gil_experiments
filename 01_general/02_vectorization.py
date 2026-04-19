@@ -73,8 +73,8 @@ def main():
     py_single = run_single(python_sum, py_data)
     py_multi  = run_multi(python_sum, py_data)
     print("=== 纯 Python 循环（sum）===")
-    print(f"  单线程：{py_single:.2f}s")
-    print(f"  多线程：{py_multi:.2f}s")
+    print(f"  单线程：{py_single:.5f}s")
+    print(f"  多线程：{py_multi:.5f}s")
     print(f"  加速比：{py_single / py_multi:.2f}x  ← 接近 1x，GIL 使多线程无效")
     print()
 
@@ -82,8 +82,8 @@ def main():
     np_single = run_single(numpy_sum, np_data)
     np_multi  = run_multi(numpy_sum, np_data)
     print("=== NumPy 向量化（np.sum）===")
-    print(f"  单线程：{np_single:.2f}s")
-    print(f"  多线程：{np_multi:.2f}s")
+    print(f"  单线程：{np_single:.5f}s")
+    print(f"  多线程：{np_multi:.5f}s")
     print(f"  加速比：{np_single / np_multi:.2f}x  ← 接近 {THREADS}x，GIL 已释放，真正并行")
     print()
 

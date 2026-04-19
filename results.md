@@ -221,3 +221,122 @@ Black-Scholes 解析价格：8.0214
 
 **分析：**
 事件驱动回测多线程加速比仅 0.95x（GIL + Python 循环双重限制），向量化回测串行就比事件驱动多线程快 17x（1.72s → 0.08s）。向量化回测用 Pandas rolling 和 NumPy 广播替代逐根 K 线的 Python 循环，既绕开了 GIL，又利用了底层 BLAS 并行，是量化研究中策略研发阶段的最优选择。
+
+---
+
+## 自定义算子加速
+
+### 实验10：Numba JIT 加速（nogil 对比）
+
+**原始输出：**
+```
+任务：EMA(period=20) 递推，数组长度 1,000,000，重复 4 次
+
+纯 Python 循环
+  单线程：0.681s  |  多线程：0.698s  |  加速比：0.97x
+
+Numba 预热编译中...
+编译完成
+
+Numba JIT（nogil=False）
+  单线程：0.009s  |  多线程：0.009s  |  加速比：1.00x
+  vs Python 单线程：72.1x 加速
+
+Numba JIT（nogil=True）
+  单线程：0.009s  |  多线程：0.003s  |  加速比：3.02x
+  vs Python 单线程：75.9x 加速（单线程）
+
+结论：
+  - Numba 单线程已比 Python 快约 72x（LLVM 机器码 vs 字节码解释）
+  - nogil=False 多线程加速比接近 1x（GIL 仍阻止并行）
+  - nogil=True 多线程加速比接近 4x（真正并行，GIL 已释放）
+  - 关键：nopython=True 确保函数内无 Python 对象，nogil=True 才安全
+```
+
+**分析：**
+Numba JIT 单线程就已获得 72x 加速（LLVM 将 Python 函数编译为机器码），`nogil=False` 时多线程加速比仅 1.00x（GIL 依然存在），而 `nogil=True` 时多线程加速比达到 3.02x（真正并行）。关键前提是函数必须加 `nopython=True`，确保函数内部无 Python 对象操作，此时释放 GIL 才安全。
+
+---
+
+### 实验11：Cython 编译加速（with nogil 对比）
+
+**原始输出：**
+```
+Cython 模块加载成功
+
+任务：EMA(period=20) 递推，数组长度 1,000,000，重复 4 次
+
+纯 Python 循环
+  单线程：0.755s  |  多线程：0.717s  |  多线程加速比：1.05x
+
+Cython（cdef 静态类型，默认持有 GIL）
+  单线程：0.016s  |  多线程：0.016s  |  多线程加速比：0.99x
+  vs Python 单线程：46.3x 加速
+
+Cython（with nogil 块，释放 GIL）
+  单线程：0.016s  |  多线程：0.005s  |  多线程加速比：3.33x
+  vs Python 单线程：46.4x 加速（单线程）
+
+结论：
+  - Cython cdef 单线程已比 Python 快约 46x（消除 Python 对象操作）
+  - 默认 Cython 多线程加速比仍接近 1x（函数内部隐式持有 GIL）
+  - with nogil 显式释放 GIL 后，多线程加速比接近 4x
+  - Cython 是零运行时依赖的方案：编译为 .so 文件，用户无需安装额外库
+```
+
+**分析：**
+Cython 通过静态类型声明（`cdef double`）消除 Python 对象操作，单线程获得 46x 加速。默认情况下 Cython 函数仍隐式持有 GIL，多线程加速比 0.99x；加上 `with nogil:` 块后多线程加速比提升至 3.33x。Cython 的优势是零运行时依赖，编译产物是普通 `.so` 文件。
+
+---
+
+### 实验12：pybind11 C++ 扩展（gil_scoped_release 对比）
+
+**原始输出：**
+```
+未找到编译产物，尝试自动编译...
+编译命令：c++ -O3 ...
+pybind11 模块编译并加载成功
+
+任务：EMA(period=20) 递推，数组长度 1,000,000，重复 4 次
+
+纯 Python 循环
+  单线程：0.731s  |  多线程：0.705s  |  多线程加速比：1.04x
+
+pybind11 C++（持有 GIL）
+  单线程：0.011s  |  多线程：0.011s  |  多线程加速比：0.96x
+  vs Python 单线程：68.2x 加速
+
+pybind11 C++（gil_scoped_release，释放 GIL）
+  单线程：0.011s  |  多线程：0.005s  |  多线程加速比：2.25x
+  vs Python 单线程：64.3x 加速（单线程）
+
+结论：
+  - pybind11 单线程比 Python 快约 68x（直接操作 C buffer，无 Python 对象）
+  - 持有 GIL 版本多线程加速比接近 1x
+  - gil_scoped_release 版本多线程加速比接近 4x
+  - 与 Cython/Numba 性能相近，优势在于可对接已有 C++ 代码库
+```
+
+**分析：**
+pybind11 C++ 扩展单线程达到 68x 加速，与 Numba/Cython 性能相近（三者都是原生机器码执行）。使用 `py::gil_scoped_release` 显式释放 GIL 后多线程加速比达到 2.25x。pybind11 的核心优势不在于性能，而是能对接已有 C++ 代码库（如量化风控、高频策略的底层 C++ 计算），是工程集成的首选方案。
+
+---
+
+### 实验13：三种方案汇总对比
+
+**原始输出：**
+```
+EMA(period=20) 递推，数组长度 1,000,000
+单线程：每种方案运行 5 次取最小值
+多线程：4 个线程同时执行
+
+方案                                      单线程(s)  vs Python     多线程(s)      多线程加速
+--------------------------------------------------------------------------------
+Python                                  0.1709       1.0x     0.7101       1.0x
+Numba (nogil=True)                      0.0022      76.4x     0.0029       3.1x
+Cython (with nogil)                     0.0038      44.5x     0.0047       3.2x
+pybind11 (gil_scoped_release)           0.0025      68.2x     0.0032       3.1x
+```
+
+**分析：**
+三种方案单线程加速比分别为 76.4x（Numba）、44.5x（Cython）、68.2x（pybind11），多线程加速比（相对 Python 多线程）分别为 3.1x、3.2x、3.1x——三者极为接近，均接近理论上限 4x，说明都成功释放了 GIL。选择依据：Numba 最便捷（纯 Python 装饰器，无需编译步骤）；Cython 零运行时依赖；pybind11 最适合对接现有 C++ 代码库。

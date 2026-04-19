@@ -20,6 +20,7 @@
 
 import time
 import threading
+import concurrent.futures
 import numpy as np
 import pandas as pd
 
@@ -134,15 +135,13 @@ def run_all_serial(backtest_fn, all_data):
 
 
 def run_all_threaded(backtest_fn, all_data):
-    results = [None] * N_STOCKS
-
-    def worker(i):
-        results[i] = backtest_fn(all_data[i])
-
-    threads = [threading.Thread(target=worker, args=(i,)) for i in range(N_STOCKS)]
+    """
+    使用 ThreadPoolExecutor（THREADS 个 worker）并行回测所有股票。
+    限制并发数为 THREADS，避免 100 线程同时竞争 CPU 资源。
+    """
     t0 = time.perf_counter()
-    for t in threads: t.start()
-    for t in threads: t.join()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=THREADS) as executor:
+        results = list(executor.map(backtest_fn, all_data))
     return time.perf_counter() - t0, results
 
 
@@ -157,7 +156,7 @@ def main():
     t1m, _ = run_all_threaded(event_driven_backtest, all_data)
     print("=== 事件驱动回测（Python 循环）===")
     print(f"  串行：{t1s:.2f}s")
-    print(f"  多线程（{THREADS} 线程）：{t1m:.2f}s，加速比：{t1s/t1m:.2f}x  ← GIL 限制，几乎无加速")
+    print(f"  多线程（{THREADS} workers）：{t1m:.2f}s，加速比：{t1s/t1m:.2f}x  ← GIL 限制，几乎无加速")
     print()
 
     # --- 向量化回测 ---
@@ -165,7 +164,7 @@ def main():
     t2m, _ = run_all_threaded(vectorized_backtest, all_data)
     print("=== 向量化回测（Pandas rolling + NumPy）===")
     print(f"  串行：{t2s:.2f}s")
-    print(f"  多线程（{THREADS} 线程）：{t2m:.2f}s，加速比：{t2s/t2m:.2f}x  ← GIL 释放，真正并行")
+    print(f"  多线程（{THREADS} workers）：{t2m:.2f}s，加速比：{t2s/t2m:.2f}x  ← GIL 释放，真正并行")
     print()
 
     print(f"向量化 vs 事件驱动（串行）：{t1s/t2s:.1f}x 加速")
