@@ -164,15 +164,16 @@ def main():
     t2m, _ = run_all_threaded(vectorized_backtest, all_data)
     print("=== 向量化回测（Pandas rolling + NumPy）===")
     print(f"  串行：{t2s:.2f}s")
-    print(f"  多线程（{THREADS} workers）：{t2m:.2f}s，加速比：{t2s/t2m:.2f}x  ← GIL 释放，真正并行")
+    print(f"  多线程（{THREADS} workers）：{t2m:.2f}s，加速比：{t2s/t2m:.2f}x  ← 单股 ~0.001s，任务太轻，线程调度开销 > 并行收益")
     print()
 
     print(f"向量化 vs 事件驱动（串行）：{t1s/t2s:.1f}x 加速")
     print(f"向量化 vs 事件驱动（多线程）：{t1m/t2m:.1f}x 加速")
     print()
     print("结论：")
-    print("  - 向量化回测双重获益：消除 Python 循环（自身更快）+ 释放 GIL（多线程可并行）")
-    print("  - 在量化研究中，向量化重写是提升回测速度的最有效手段")
+    print("  - 向量化串行 vs 事件驱动串行：~20x 加速，消除 Python 循环是核心")
+    print("  - 向量化多线程无收益：每支股票只需 ~0.001s，线程池调度开销反超计算本身")
+    print("  - 多线程适合「单任务重（>10ms）」的场景；此处正确做法是向量化后一次性处理所有股票")
     print("  - 事件驱动的优势在于逻辑灵活（复杂仓位管理、滑点模型），不是性能")
 
 
