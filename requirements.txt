@@ -2,3 +2,7 @@ numpy
 pandas
 joblib
 torch
+# 自定义算子（可选）
+numba
+cython
+pybind11

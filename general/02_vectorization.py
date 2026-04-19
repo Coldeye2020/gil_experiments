@@ -87,7 +87,7 @@ def main():
     print(f"  加速比：{np_single / np_multi:.2f}x  ← 接近 {THREADS}x，GIL 已释放，真正并行")
     print()
 
-    print("结论：NumPy 向量化不只是"更快的循环"，它让计算逃离了 GIL 的管辖范围。")
+    print("结论：NumPy 向量化不只是'更快的循环'，它让计算逃离了 GIL 的管辖范围。")
 
 
 if __name__ == "__main__":
