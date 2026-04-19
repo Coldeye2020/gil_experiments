@@ -8,7 +8,7 @@
 pip install -r requirements.txt
 ```
 
-> PyTorch 安装建议参考官网 https://pytorch.org，根据 CUDA 版本选择合适的命令。
+> PyTorch 安装建议参考官网 https://pytorch.org, 根据 CUDA 版本选择合适的命令。
 
 自定义算子部分需要额外依赖（可选）：
 
