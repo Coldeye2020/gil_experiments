@@ -158,8 +158,8 @@ def main():
 
     print("结论：")
     print(f"  - Numba 单线程已比 Python 快约 {t_py_s/t_nb_s:.0f}x（LLVM 机器码 vs 字节码解释）")
-    print(f"  - nogil=False 多线程加速比接近 1x（GIL 仍阻止并行）")
-    print(f"  - nogil=True 多线程加速比接近 {THREADS}x（真正并行，GIL 已释放）")
+    print(f"  - nogil=False 多线程加速比 {t_nb_s/t_nb_m:.2f}x（GIL 仍阻止并行）")
+    print(f"  - nogil=True  多线程加速比 {t_ng_s/t_ng_m:.2f}x（真正并行，GIL 已释放）")
     print(f"  - 关键：nopython=True 确保函数内无 Python 对象，nogil=True 才安全")
 
 

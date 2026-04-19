@@ -184,8 +184,8 @@ def main():
 
     print("结论：")
     print(f"  - pybind11 单线程比 Python 快约 {t_py_s/t_pb_s:.0f}x（直接操作 C buffer，无 Python 对象）")
-    print(f"  - 持有 GIL 版本多线程加速比接近 1x")
-    print(f"  - gil_scoped_release 版本多线程加速比接近 {THREADS}x")
+    print(f"  - 持有 GIL 版本多线程加速比 {t_pb_s/t_pb_m:.2f}x（GIL 串行化线程）")
+    print(f"  - gil_scoped_release 版本多线程加速比 {t_ng_s/t_ng_m:.2f}x（真正并行）")
     print(f"  - 与 Cython/Numba 性能相近，优势在于可对接已有 C++ 代码库")
 
 

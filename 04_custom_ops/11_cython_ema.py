@@ -125,8 +125,8 @@ def main():
 
     print("结论：")
     print(f"  - Cython cdef 单线程已比 Python 快约 {t_py_s/t_cy_s:.0f}x（消除 Python 对象操作）")
-    print(f"  - 默认 Cython 多线程加速比仍接近 1x（函数内部隐式持有 GIL）")
-    print(f"  - with nogil 显式释放 GIL 后，多线程加速比接近 {THREADS}x")
+    print(f"  - 默认 Cython 多线程加速比 {t_cy_s/t_cy_m:.2f}x（函数内部隐式持有 GIL）")
+    print(f"  - with nogil 显式释放 GIL 后，多线程加速比 {t_ng_s/t_ng_m:.2f}x（真正并行）")
     print(f"  - Cython 是零运行时依赖的方案：编译为 .so 文件，用户无需安装额外库")
 
 
